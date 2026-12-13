@@ -1,1 +1,35 @@
+name: Build Abismo Xash3D Models (.mdl)
 
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  compile-mdl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compilar studiomdl++ (GoldSrc)
+        run: |
+          git clone --depth 1 https://github.com/G2Pavon/studiomdlPlusPlus.git /tmp/studiomdlpp
+          mkdir -p /tmp/studiomdlpp/build
+          cmake -S /tmp/studiomdlpp -B /tmp/studiomdlpp/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/studiomdlpp/build -j$(nproc)
+          SMDL=$(find /tmp/studiomdlpp/build -type f -name "studiomdl++" | head -n 1)
+          echo "SMDL=$SMDL" >> "$GITHUB_ENV"
+
+      - name: Compilar os 9 modelos .qc em .mdl
+        run: |
+          mkdir -p models/src/abismo
+          cd models/src
+          for qc in *.qc; do
+            "$SMDL" "$qc"
+          done
+
+      - name: Publicar modelos .mdl compilados
+        uses: actions/upload-artifact@v4
+        with:
+          name: abismo-xash3d-models-mdl
+          path: models/src/abismo/*.mdl
