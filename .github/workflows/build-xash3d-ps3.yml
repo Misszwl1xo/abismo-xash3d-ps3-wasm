@@ -21,19 +21,32 @@ jobs:
           test -n "$SMDL"
           echo "SMDL=$SMDL" >> "$GITHUB_ENV"
 
-      - name: Compilar os 9 modelos .qc em .mdl
+      - name: Descompactar ZIPs (se houver) e compilar os 9 modelos .mdl
         run: |
-          mkdir -p /tmp/out_mdl
-          QC_DIR=$(dirname "$(find . -maxdepth 4 -name 'sayori.qc' | head -n 1)")
+          mkdir -p /tmp/unpacked /tmp/out_mdl
+          while IFS= read -r z; do
+            echo "Descompactando $z..."
+            unzip -o -q "$z" -d /tmp/unpacked
+          done < <(find . -maxdepth 3 -name "*.zip")
+
+          QC_FILE=$(find . /tmp/unpacked -maxdepth 6 -name "sayori.qc" | head -n 1)
+          if [ -z "$QC_FILE" ]; then
+            echo "ERRO: nenhum sayori.qc encontrado. Arquivos no repo:"
+            find . -maxdepth 3 -not -path '*/.git*'
+            exit 1
+          fi
+
+          QC_DIR=$(dirname "$QC_FILE")
           echo "Pasta dos QC: $QC_DIR"
           cd "$QC_DIR"
           mkdir -p abismo
+          shopt -s nullglob
           for qc in *.qc; do
             echo "Compilando $qc..."
             "$SMDL" "$qc"
           done
           find . -name "*.mdl" -exec cp -v {} /tmp/out_mdl/ \;
-          ls -la /tmp/out_mdl
+          ls -lh /tmp/out_mdl
 
       - name: Publicar modelos .mdl compilados
         uses: actions/upload-artifact@v4
