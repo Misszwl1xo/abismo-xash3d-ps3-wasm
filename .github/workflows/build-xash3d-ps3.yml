@@ -11,25 +11,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Compilar studiomdl++ (GoldSrc)
+      - name: Compilar studiomdlPlusPlus (GoldSrc)
         run: |
           git clone --depth 1 https://github.com/G2Pavon/studiomdlPlusPlus.git /tmp/studiomdlpp
-          mkdir -p /tmp/studiomdlpp/build
           cmake -S /tmp/studiomdlpp -B /tmp/studiomdlpp/build -DCMAKE_BUILD_TYPE=Release
           cmake --build /tmp/studiomdlpp/build -j$(nproc)
-          SMDL=$(find /tmp/studiomdlpp/build -type f -name "studiomdl++" | head -n 1)
+          SMDL=$(find /tmp/studiomdlpp/build -maxdepth 4 -type f -executable ! -path "*/CMakeFiles/*" | head -n 1)
+          echo "Binario encontrado: $SMDL"
+          test -n "$SMDL"
           echo "SMDL=$SMDL" >> "$GITHUB_ENV"
 
       - name: Compilar os 9 modelos .qc em .mdl
         run: |
-          mkdir -p models/src/abismo
-          cd models/src
+          mkdir -p /tmp/out_mdl
+          QC_DIR=$(dirname "$(find . -maxdepth 4 -name 'sayori.qc' | head -n 1)")
+          echo "Pasta dos QC: $QC_DIR"
+          cd "$QC_DIR"
+          mkdir -p abismo
           for qc in *.qc; do
+            echo "Compilando $qc..."
             "$SMDL" "$qc"
           done
+          find . -name "*.mdl" -exec cp -v {} /tmp/out_mdl/ \;
+          ls -la /tmp/out_mdl
 
       - name: Publicar modelos .mdl compilados
         uses: actions/upload-artifact@v4
         with:
           name: abismo-xash3d-models-mdl
-          path: models/src/abismo/*.mdl
+          path: /tmp/out_mdl/*.mdl
